@@ -27,6 +27,7 @@ android/*.keystore
 *.p12
 *.pem
 playstore_release/*.aab
+*.zip
 
 # OS / Misc
 .DS_Store
