@@ -1,5 +1,5 @@
 """
-audio_engine.py — StudioChain Acoustic
+audio_engine.py — Studiofy
 All DSP logic: FFmpeg I/O, pedalboard chains, Demucs stem separation, loudness mastering.
 """
 

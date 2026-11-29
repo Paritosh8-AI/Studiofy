@@ -1,5 +1,5 @@
 """
-main.py — StudioChain Acoustic
+main.py — Studiofy
 CustomTkinter GUI: dark-mode, responsive, background-threaded audio processing.
 """
 
@@ -168,7 +168,7 @@ def _resource_path(rel_path: str) -> str:
 
 class StudioChainApp(ctk.CTk):
 
-    APP_NAME    = "StudioChain Acoustic"
+    APP_NAME    = "Studiofy"
     APP_VERSION = "1.0.0"
     MIN_W, MIN_H = 860, 720
 
@@ -210,7 +210,7 @@ class StudioChainApp(ctk.CTk):
         top.pack(fill="x", side="top")
         top.pack_propagate(False)
         ctk.CTkLabel(
-            top, text="⬡  StudioChain Acoustic",
+            top, text="⬡  Studiofy",
             font=ctk.CTkFont("Segoe UI", 16, "bold"),
             text_color=ACCENT,
         ).pack(side="left", padx=20, pady=14)
@@ -807,8 +807,8 @@ def main():
             import ctypes
             ctypes.windll.user32.MessageBoxW(
                 0,
-                f"StudioChain Acoustic failed to start:\n\n{err[-1200:]}",
-                "StudioChain Acoustic — Startup Error",
+                f"Studiofy failed to start:\n\n{err[-1200:]}",
+                "Studiofy — Startup Error",
                 0x10,
             )
         except Exception:

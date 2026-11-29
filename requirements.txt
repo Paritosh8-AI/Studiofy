@@ -1,5 +1,5 @@
 # ============================================================
-# StudioChain Acoustic — Python dependencies
+# Studiofy — Python dependencies
 # ============================================================
 
 # --- UI ---

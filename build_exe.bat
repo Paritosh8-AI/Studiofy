@@ -1,10 +1,10 @@
 @echo off
 setlocal enabledelayedexpansion
 
-title StudioChain Acoustic — Build EXE (with Demucs)
+title Studiofy — Build EXE (with Demucs)
 echo.
 echo  ============================================================
-echo   StudioChain Acoustic — EXE Builder  (Full / with Demucs)
+echo   Studiofy — EXE Builder  (Full / with Demucs)
 echo.
 echo   NOTE: PyTorch CPU wheels are large.
 echo         Expected build time : 5-15 minutes
@@ -72,10 +72,11 @@ if not errorlevel 1 (
 
 :: ── Clean previous build ──────────────────────────────────────────────────────
 echo [Build] Cleaning previous build artifacts...
-if exist "%~dp0build"                    rmdir /s /q "%~dp0build"
-if exist "%~dp0dist"                     rmdir /s /q "%~dp0dist"
-if exist "%~dp0StudioChainAcoustic"      rmdir /s /q "%~dp0StudioChainAcoustic"
-if exist "%~dp0StudioChainAcoustic.exe"  del   /q   "%~dp0StudioChainAcoustic.exe"
+if exist "%~dp0build"            rmdir /s /q "%~dp0build"
+if exist "%~dp0dist"             rmdir /s /q "%~dp0dist"
+if exist "%~dp0Studiofy"         rmdir /s /q "%~dp0Studiofy"
+if exist "%~dp0Studiofy.exe"     del   /q   "%~dp0Studiofy.exe"
+if exist "%~dp0StudioChainAcoustic" rmdir /s /q "%~dp0StudioChainAcoustic"
 echo [OK] Clean.
 echo.
 
@@ -106,16 +107,16 @@ if errorlevel 1 (
 )
 
 :: ── Move app folder to project root & create shortcut ─────────────────────────
-if exist "%~dp0dist\StudioChainAcoustic\StudioChainAcoustic.exe" (
-    robocopy "%~dp0dist\StudioChainAcoustic" "%~dp0StudioChainAcoustic" /E /MOVE /NFL /NDL /NJH /NJS >nul
-    powershell -NoProfile -Command "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('%~dp0StudioChain Acoustic.lnk'); $s.TargetPath = '%~dp0StudioChainAcoustic\StudioChainAcoustic.exe'; $s.WorkingDirectory = '%~dp0StudioChainAcoustic'; $s.IconLocation = '%~dp0assets\icon.ico'; $s.Save()"
+if exist "%~dp0dist\Studiofy\Studiofy.exe" (
+    robocopy "%~dp0dist\Studiofy" "%~dp0Studiofy" /E /MOVE /NFL /NDL /NJH /NJS >nul
+    powershell -NoProfile -Command "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('%~dp0Studiofy.lnk'); $s.TargetPath = '%~dp0Studiofy\Studiofy.exe'; $s.WorkingDirectory = '%~dp0Studiofy'; $s.IconLocation = '%~dp0assets\icon.ico'; $s.Save()"
 
     echo.
     echo  ============================================================
     echo   [OK] Build complete!
     echo.
-    echo   Shortcut : %~dp0StudioChain Acoustic.lnk
-    echo   App EXE  : %~dp0StudioChainAcoustic\StudioChainAcoustic.exe
+    echo   Shortcut : %~dp0Studiofy.lnk
+    echo   App EXE  : %~dp0Studiofy\Studiofy.exe
     echo.
     echo   FIRST LAUNCH NOTE:
     echo     The htdemucs model (~100 MB) is downloaded from the

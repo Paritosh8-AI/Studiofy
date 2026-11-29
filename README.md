@@ -103,7 +103,7 @@ flowchart LR
    ```
 
 ### Windows Desktop
-Double-click [`run.bat`](run.bat) to auto-create `.venv`, install dependencies, and launch **StudioChain Acoustic**.
+Double-click [`run.bat`](run.bat) to auto-create `.venv`, install dependencies, and launch **Studiofy** (or run [`build_exe.bat`](build_exe.bat) to package `Studiofy.exe`).
 
 ---
 

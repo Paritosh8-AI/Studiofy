@@ -1,11 +1,11 @@
 @echo off
 setlocal enabledelayedexpansion
 
-title StudioChain Acoustic — Launcher
+title Studiofy — Launcher
 echo.
 echo  =====================================
-echo   StudioChain Acoustic  v1.0.0
-echo   by StudioChain  /  Python + DSP
+echo   Studiofy  v1.0.0
+echo   by Paritosh Mukherjee / Python + DSP
 echo  =====================================
 echo.
 
@@ -87,7 +87,7 @@ echo.
 
 :: ---- launch ----
 echo  =====================================
-echo   [Launch] Starting StudioChain...
+echo   [Launch] Starting Studiofy...
 echo  =====================================
 echo.
 cd /d "%~dp0"
@@ -105,7 +105,7 @@ if %APP_EXIT% neq 0 (
     echo    3. Make sure you have Python 3.9 - 3.14
     echo ======================================================
 ) else (
-    echo  [OK] StudioChain closed normally.
+    echo  [OK] Studiofy closed normally.
 )
 echo.
 pause

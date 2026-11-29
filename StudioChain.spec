@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# StudioChain Acoustic — PyInstaller spec (with Demucs / PyTorch CPU)
+# Studiofy — PyInstaller spec (with Demucs / PyTorch CPU)
 #
 # Expected exe size: ~700 MB – 1.2 GB (PyTorch CPU wheels are large)
 # Build time:        5–15 minutes depending on machine speed
@@ -118,7 +118,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="StudioChainAcoustic",
+    name="Studiofy",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -139,5 +139,5 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name="StudioChainAcoustic",
+    name="Studiofy",
 )
