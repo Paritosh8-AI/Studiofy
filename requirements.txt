@@ -1,0 +1,32 @@
+# ============================================================
+# StudioChain Acoustic — Python dependencies
+# ============================================================
+
+# --- UI ---
+customtkinter>=5.2.2
+
+# --- Audio I/O ---
+soundfile>=0.12.1
+
+# --- DSP ---
+pedalboard>=0.9.9
+
+# --- Loudness ---
+pyloudnorm>=0.1.1
+
+# --- Numerical ---
+numpy>=1.24.0
+
+# --- FFmpeg (bundled, no PATH needed) ---
+imageio-ffmpeg>=0.4.9
+
+# --- Preview playback ---
+sounddevice>=0.4.6
+
+# --- Drag-and-drop (disabled — conflicts with CustomTkinter's MRO on Python 3.14) ---
+# tkinterdnd2>=0.3.0
+
+# --- Stem separation (bundled in EXE via build_exe.bat) ---
+demucs>=4.0.1
+# torch + torchaudio installed by build_exe.bat from the CPU-only index
+# (not listed here to avoid pip trying the wrong index)

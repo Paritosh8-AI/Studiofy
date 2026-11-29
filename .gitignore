@@ -1,0 +1,33 @@
+# Python / Windows Desktop
+.venv/
+__pycache__/
+*.pyc
+build/
+dist/
+StudioChainAcoustic/
+*.exe
+*.lnk
+startup_error.log
+
+# Android / Gradle / NDK
+android/.gradle/
+android/.idea/
+android/.kotlin/
+android/app/build/
+android/app/.cxx/
+android/build/
+android/local.properties
+
+# Release Secrets & Keystores (NEVER commit to public repo!)
+android/keystore.properties
+android/*.jks
+android/*.keystore
+*.jks
+*.keystore
+*.p12
+*.pem
+playstore_release/*.aab
+
+# OS / Misc
+.DS_Store
+Thumbs.db
