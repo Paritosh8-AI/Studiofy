@@ -900,10 +900,13 @@ fun StudiofyScreen(vm: MainViewModel = viewModel()) {
                         )
                         Text(
                             text = "Made with ❤️ for music by Paritosh Mukherjee",
-                            fontSize = 13.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium,
                             color = c.textPri,
                             textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            letterSpacing = (-0.2).sp,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
