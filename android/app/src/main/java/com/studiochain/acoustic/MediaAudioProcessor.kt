@@ -102,7 +102,24 @@ object MediaAudioProcessor {
         codec.configure(audioFormat, null, null, 0)
         codec.start()
 
-        val rawFloats = ArrayList<Float>(srcSampleRate * 2 * 15)
+        val chunkSize = 65536
+        val chunks = ArrayList<FloatArray>()
+        var curChunk = FloatArray(chunkSize)
+        var curPos = 0
+        var totalSamples = 0
+        val shortScratch = ShortArray(16384)
+        val floatScratch = FloatArray(16384)
+
+        fun appendFloat(v: Float) {
+            if (curPos == chunkSize) {
+                chunks.add(curChunk)
+                curChunk = FloatArray(chunkSize)
+                curPos = 0
+            }
+            curChunk[curPos++] = v
+            totalSamples++
+        }
+
         val info = MediaCodec.BufferInfo()
         var inputDone = false
         var outputDone = false
@@ -114,7 +131,7 @@ object MediaAudioProcessor {
         try {
             while (!outputDone) {
                 if (!inputDone) {
-                    val inIdx = codec.dequeueInputBuffer(10_000)
+                    val inIdx = codec.dequeueInputBuffer(2_000)
                     if (inIdx >= 0) {
                         val inBuf = codec.getInputBuffer(inIdx)!!
                         val sampleSize = extractor.readSampleData(inBuf, 0)
@@ -128,43 +145,56 @@ object MediaAudioProcessor {
                     }
                 }
 
-                val outIdx = codec.dequeueOutputBuffer(info, 10_000)
-                when {
-                    outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                        val outFmt = codec.outputFormat
-                        if (outFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
-                            actualSr = outFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-                        }
-                        if (outFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
-                            actualCh = outFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                        }
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
-                            outFmt.containsKey(MediaFormat.KEY_PCM_ENCODING)
-                        ) {
-                            isFloatPcm = outFmt.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
-                        }
-                    }
-                    outIdx >= 0 -> {
-                        val outBuf = codec.getOutputBuffer(outIdx)
-                        if (outBuf != null && info.size > 0) {
-                            outBuf.position(info.offset)
-                            outBuf.limit(info.offset + info.size)
-                            val le = outBuf.slice().order(ByteOrder.LITTLE_ENDIAN)
-                            if (isFloatPcm) {
-                                val fb = le.asFloatBuffer()
-                                while (fb.hasRemaining()) rawFloats.add(fb.get())
-                            } else {
-                                val sb = le.asShortBuffer()
-                                while (sb.hasRemaining()) rawFloats.add(sb.get() / 32768.0f)
+                while (true) {
+                    val outIdx = codec.dequeueOutputBuffer(info, if (inputDone) 2_000 else 0)
+                    when {
+                        outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                            val outFmt = codec.outputFormat
+                            if (outFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                                actualSr = outFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                            }
+                            if (outFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                                actualCh = outFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                            }
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                                outFmt.containsKey(MediaFormat.KEY_PCM_ENCODING)
+                            ) {
+                                isFloatPcm = outFmt.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
                             }
                         }
-                        codec.releaseOutputBuffer(outIdx, false)
-                        if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-                            outputDone = true
+                        outIdx >= 0 -> {
+                            val outBuf = codec.getOutputBuffer(outIdx)
+                            if (outBuf != null && info.size > 0) {
+                                outBuf.position(info.offset)
+                                outBuf.limit(info.offset + info.size)
+                                val le = outBuf.slice().order(ByteOrder.LITTLE_ENDIAN)
+                                if (isFloatPcm) {
+                                    val fb = le.asFloatBuffer()
+                                    while (fb.hasRemaining()) {
+                                        val n = minOf(fb.remaining(), floatScratch.size)
+                                        fb.get(floatScratch, 0, n)
+                                        for (k in 0 until n) appendFloat(floatScratch[k])
+                                    }
+                                } else {
+                                    val sb = le.asShortBuffer()
+                                    while (sb.hasRemaining()) {
+                                        val n = minOf(sb.remaining(), shortScratch.size)
+                                        sb.get(shortScratch, 0, n)
+                                        for (k in 0 until n) appendFloat(shortScratch[k] / 32768.0f)
+                                    }
+                                }
+                            }
+                            codec.releaseOutputBuffer(outIdx, false)
+                            if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                                outputDone = true
+                                break
+                            }
+                            if (maxSrcSamples != null && totalSamples >= maxSrcSamples) {
+                                outputDone = true
+                                break
+                            }
                         }
-                        if (maxSrcSamples != null && rawFloats.size >= maxSrcSamples) {
-                            outputDone = true
-                        }
+                        else -> break
                     }
                 }
             }
@@ -173,21 +203,27 @@ object MediaAudioProcessor {
             runCatching { extractor.release() }
         }
 
-        // Convert to stereo
-        val srcFrames = rawFloats.size / maxOf(1, actualCh)
+        if (curPos > 0) chunks.add(curChunk)
+
+        // Convert primitive chunks directly to stereo & free chunks immediately
+        fun readSrc(idx: Int): Float = chunks[idx / chunkSize][idx % chunkSize]
+
+        val ch = maxOf(1, actualCh)
+        val srcFrames = totalSamples / ch
         val stereoSrc = FloatArray(srcFrames * 2)
-        if (actualCh == 1) {
+        if (ch == 1) {
             for (i in 0 until srcFrames) {
-                val s = rawFloats[i]
+                val s = readSrc(i)
                 stereoSrc[i * 2] = s
                 stereoSrc[i * 2 + 1] = s
             }
         } else {
             for (i in 0 until srcFrames) {
-                stereoSrc[i * 2] = rawFloats[i * actualCh]
-                stereoSrc[i * 2 + 1] = rawFloats[i * actualCh + 1]
+                stereoSrc[i * 2] = readSrc(i * ch)
+                stereoSrc[i * 2 + 1] = readSrc(i * ch + 1)
             }
         }
+        chunks.clear()
 
         // Linear resample to 48,000 Hz if needed
         val finalStereo = if (actualSr == TARGET_SR) {
