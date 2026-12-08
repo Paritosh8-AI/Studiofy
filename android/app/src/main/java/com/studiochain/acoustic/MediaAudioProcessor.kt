@@ -3,6 +3,11 @@ package com.studiochain.acoustic
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
@@ -13,13 +18,30 @@ import android.media.MediaMuxer
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import androidx.annotation.OptIn
+import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.OverlaySettings
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.CountDownLatch
 import kotlin.math.roundToInt
 
 data class DecodedAudio(
@@ -323,9 +345,11 @@ object MediaAudioProcessor {
     }
 
     /**
-     * Mux mastered stereo PCM (encoded as AAC 256 kbps) onto the original video stream
-     * WITHOUT re-encoding the video track, and save to Movies/StudioChain Acoustic/.
+     * Mux mastered stereo PCM (encoded as AAC 256 kbps) onto the original video stream,
+     * composite the small bottom-right "Mix & Mastered using Studiofy" watermark,
+     * and save to Movies/Studiofy/.
      */
+    @OptIn(UnstableApi::class)
     fun exportVideoToMediaStore(
         context: Context,
         sourceVideoUri: Uri,
@@ -367,6 +391,12 @@ object MediaAudioProcessor {
             }
         }
 
+        val rawW = if (videoFormat.containsKey(MediaFormat.KEY_WIDTH)) videoFormat.getInteger(MediaFormat.KEY_WIDTH) else 1080
+        val rawH = if (videoFormat.containsKey(MediaFormat.KEY_HEIGHT)) videoFormat.getInteger(MediaFormat.KEY_HEIGHT) else 1920
+        val displayW = if (orientationDegrees == 90 || orientationDegrees == 270) rawH else rawW
+        val displayH = if (orientationDegrees == 90 || orientationDegrees == 270) rawW else rawH
+        val minDisplayDim = minOf(displayW, displayH).coerceAtLeast(360)
+
         val aacFormat = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, 2).apply {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
             setInteger(MediaFormat.KEY_BIT_RATE, 256_000)
@@ -377,24 +407,11 @@ object MediaAudioProcessor {
         encoder.configure(aacFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         encoder.start()
 
-        // Write straight to MediaStore FileDescriptor (eliminates temp file + 200MB copy)
-        val fileName = "${baseName}_mastered.mp4"
-        val resolver = context.contentResolver
-        val values = ContentValues().apply {
-            put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
-            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/Studiofy")
-                put(MediaStore.Video.Media.IS_PENDING, 1)
-            }
-        }
-        val outUri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-            ?: error("Failed to create MediaStore MP4 entry.")
+        val stamp = System.currentTimeMillis()
+        val tempMuxFile = File(context.cacheDir, "studiofy_mux_$stamp.mp4")
+        val tempWatermarkedFile = File(context.cacheDir, "studiofy_wm_$stamp.mp4")
 
-        val outPfd = resolver.openFileDescriptor(outUri, "rw")
-            ?: error("Failed to open output MP4 descriptor.")
-
-        val muxer = MediaMuxer(outPfd.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        val muxer = MediaMuxer(tempMuxFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         if (orientationDegrees != 0) {
             muxer.setOrientationHint(orientationDegrees)
         }
@@ -410,7 +427,7 @@ object MediaAudioProcessor {
         var outputDone = false
 
         try {
-            // 1. Fast-drain AAC encoding loop (2ms timeout, drains all ready outputs per cycle)
+            // 1. Fast-drain AAC encoding loop
             while (!outputDone) {
                 if (!inputDone) {
                     val inIdx = encoder.dequeueInputBuffer(2_000)
@@ -474,7 +491,7 @@ object MediaAudioProcessor {
             muxer.start()
             muxerStarted = true
 
-            // 2. Copy original video samples with 2MB direct ByteBuffer (zero-copy JNI)
+            // 2. Copy original video samples into temp mux MP4
             extractor.selectTrack(videoTrackIdx)
             val vBuf = ByteBuffer.allocateDirect(2 * 1024 * 1024)
             val vInfo = MediaCodec.BufferInfo()
@@ -489,7 +506,7 @@ object MediaAudioProcessor {
                 extractor.advance()
             }
 
-            // 3. Write AAC audio samples
+            // 3. Write mastered AAC audio samples
             for ((bytes, aInfo) in encodedAudioPackets) {
                 muxer.writeSampleData(outAudioTrack, ByteBuffer.wrap(bytes), aInfo)
             }
@@ -497,14 +514,150 @@ object MediaAudioProcessor {
             runCatching { encoder.stop(); encoder.release() }
             runCatching { extractor.release() }
             runCatching { if (muxerStarted) muxer.stop(); muxer.release() }
-            runCatching { outPfd.close() }
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            values.clear()
-            values.put(MediaStore.Video.Media.IS_PENDING, 0)
-            resolver.update(outUri, values, null, null)
+        // 4. Burn subtle top-right watermark via Media3 Transformer (falls back to tempMuxFile on failure)
+        var finalSourceFile = tempMuxFile
+        val wmBitmap = createWatermarkBitmap(context, minDisplayDim)
+        val watermarkedOk = runCatching {
+            applyBottomRightWatermark(context, tempMuxFile, tempWatermarkedFile, wmBitmap)
+        }.getOrDefault(false)
+        wmBitmap.recycle()
+        if (watermarkedOk && tempWatermarkedFile.exists() && tempWatermarkedFile.length() > 0L) {
+            finalSourceFile = tempWatermarkedFile
         }
+
+        // 5. Write final MP4 into MediaStore Movies/Studiofy
+        val fileName = "${baseName}_mastered.mp4"
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/Studiofy")
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            }
+        }
+        val outUri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+            ?: error("Failed to create MediaStore MP4 entry.")
+
+        try {
+            resolver.openOutputStream(outUri)?.use { outStream ->
+                FileInputStream(finalSourceFile).use { inStream ->
+                    inStream.copyTo(outStream, bufferSize = 256 * 1024)
+                }
+            } ?: error("Failed to open output MP4 stream.")
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                values.clear()
+                values.put(MediaStore.Video.Media.IS_PENDING, 0)
+                resolver.update(outUri, values, null, null)
+            }
+        } finally {
+            runCatching { tempMuxFile.delete() }
+            runCatching { tempWatermarkedFile.delete() }
+        }
+
         return outUri
+    }
+
+    private fun createWatermarkBitmap(context: Context, minDisplayDim: Int): Bitmap {
+        val line1 = "Mix & Mastered using"
+        val textSizePx = (minDisplayDim * 0.017f).coerceIn(13f, 26f)
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(235, 255, 255, 255)
+            textSize = textSizePx
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            setShadowLayer(textSizePx * 0.14f, 0f, textSizePx * 0.05f, Color.argb(170, 0, 0, 0))
+        }
+        val textW = textPaint.measureText(line1)
+        val fm = textPaint.fontMetrics
+        val textH = fm.descent - fm.ascent
+
+        val wmDrawable = ContextCompat.getDrawable(context, R.drawable.studiofy_wordmark)
+        val wmH = textSizePx * 1.45f
+        val wmW = wmH * (3982f / 1270f)
+
+        val contentW = maxOf(textW, wmW)
+        val gap = textSizePx * 0.20f
+        val padH = textSizePx * 0.85f
+        val padV = textSizePx * 0.50f
+
+        val bmpW = (contentW + padH * 2f).roundToInt().coerceAtLeast(24)
+        val bmpH = (textH + gap + wmH + padV * 2f).roundToInt().coerceAtLeast(24)
+        val bitmap = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(120, 10, 10, 14)
+        }
+        val radius = textSizePx * 0.85f
+        canvas.drawRoundRect(RectF(0f, 0f, bmpW.toFloat(), bmpH.toFloat()), radius, radius, bgPaint)
+
+        // Line 1: centered "Mix & Mastered using"
+        val line1X = (bmpW - textW) * 0.5f
+        canvas.drawText(line1, line1X, padV - fm.ascent, textPaint)
+
+        // Line 2: centered custom "studiofy" vector wordmark
+        val wmLeft = ((bmpW - wmW) * 0.5f).roundToInt()
+        val wmTop = (padV + textH + gap).roundToInt()
+        val wmRight = (wmLeft + wmW).roundToInt()
+        val wmBottom = (wmTop + wmH).roundToInt()
+        wmDrawable?.setBounds(wmLeft, wmTop, wmRight, wmBottom)
+        wmDrawable?.draw(canvas)
+
+        return bitmap
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun applyBottomRightWatermark(
+        context: Context,
+        inputFile: File,
+        outputFile: File,
+        watermarkBitmap: Bitmap,
+    ): Boolean {
+        val latch = CountDownLatch(1)
+        var success = false
+
+        Handler(Looper.getMainLooper()).post {
+            try {
+                val overlaySettings = OverlaySettings.Builder()
+                    .setOverlayFrameAnchor(1f, 1f)
+                    .setBackgroundFrameAnchor(0.95f, 0.95f)
+                    .setAlphaScale(0.85f)
+                    .build()
+                val bitmapOverlay = BitmapOverlay.createStaticBitmapOverlay(watermarkBitmap, overlaySettings)
+                val effects = Effects(emptyList(), listOf(OverlayEffect(listOf(bitmapOverlay))))
+                val editedItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(inputFile)))
+                    .setEffects(effects)
+                    .build()
+
+                val transformer = Transformer.Builder(context)
+                    .addListener(object : Transformer.Listener {
+                        override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                            success = true
+                            latch.countDown()
+                        }
+
+                        override fun onError(
+                            composition: Composition,
+                            exportResult: ExportResult,
+                            exportException: ExportException,
+                        ) {
+                            success = false
+                            latch.countDown()
+                        }
+                    })
+                    .build()
+
+                transformer.start(editedItem, outputFile.absolutePath)
+            } catch (_: Throwable) {
+                success = false
+                latch.countDown()
+            }
+        }
+
+        latch.await()
+        return success
     }
 }
