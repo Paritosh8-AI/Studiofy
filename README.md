@@ -9,7 +9,7 @@
 
 <p>
   <a href="https://play.google.com/store/apps/details?id=com.paritosh.studiofy">
-    <img src="https://img.shields.io/badge/Google%20Play-Live%20%E2%80%A2%20Free%20Download-2EF2A8?style=for-the-badge&logo=google-play&logoColor=black" alt="Get it on Google Play" />
+    <img src="https://img.shields.io/badge/Google%20Play-Live%20in%20Production%20%E2%80%A2%20Free-2EF2A8?style=for-the-badge&logo=google-play&logoColor=black" alt="Get it on Google Play" />
   </a>
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/C%2B%2B17-Android%20NDK-00599C?style=for-the-badge&logo=cplusplus&logoColor=white" alt="C++17 NDK" />
@@ -30,7 +30,7 @@ I'm a musician too, and I kept running into the same frustration every time I re
 
 So I built **Studiofy** to be the tool I wished existed—powered by a custom **C++17 audio mastering engine** running **100% offline on your phone** with **zero cloud uploads and 100% user privacy intact**. Pick your video, tap **Studiofy**, flip **RAW ↔ STUDIOFY** in real time, and export/share in seconds.
 
-**It's live on the Google Play Store and completely free to download for everyone:** [Get Studiofy on Google Play](https://play.google.com/store/apps/details?id=com.paritosh.studiofy).
+**Studiofy is live in Production on the Google Play Store and completely free to download for everyone:** [Get Studiofy on Google Play](https://play.google.com/store/apps/details?id=com.paritosh.studiofy).
 
 ---
 
@@ -42,8 +42,8 @@ So I built **Studiofy** to be the tool I wished existed—powered by a custom **
 | **Seamless Instant A/B** | Dual-buffer `AudioTrack` (`~21 ms` latency) with an **8 ms micro-crossfade** switches between `RAW` and `STUDIOFY` at the exact millisecond currently playing—zero gap, zero restart. |
 | **4 Hardware-Style Presets** | `Natural`, `Warm`, `Crisp`, and `Studio` vibes layered on top of your track's acoustic profile. |
 | **Live-Audible Fine-Tune Mix** | Adjust **Room De-Box**, **Vocal Compression**, **Air & Brightness**, and **Studio Reverb** and hear the updated mix live in ~40 ms without stopping playback. |
-| **Lossless Video Export** | Hardware-encodes `256 kbps` AAC and muxes directly to `MediaStore` (`Movies/Studiofy/`) with **zero video re-encoding** and original `orientationHint` preserved. |
-| **OLED + Material You UI** | Ultra-deep `#09090B` + Electric Mint in Dark Mode, and automatic **Material You** wallpaper-matched Day Mode. |
+| **Reels-Ready Video Export** | Hardware-encodes `256 kbps` AAC, composites the subtle top-right *"Mix & Mastered using studiofy"* watermark via Media3 `Transformer`, and saves directly to `MediaStore` (`Movies/Studiofy/`). |
+| **Full-Canvas Reels Studio UI** | Edge-to-edge video canvas with one-thumb frosted glass rail (`Studiofy`, `Mix`, `Save`, `Share`), orientation-adaptive landscape controls, and `#09090B` + `#2EF2A8` Electric Mint branding. |
 
 ---
 
