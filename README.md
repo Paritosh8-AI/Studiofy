@@ -8,25 +8,29 @@
 *100% on-device · Zero cloud uploads · `-14.0 LUFS` streaming-ready · Lossless video pass-through*
 
 <p>
+  <a href="https://play.google.com/store/apps/details?id=com.paritosh.studiofy">
+    <img src="https://img.shields.io/badge/Google%20Play-Live%20%E2%80%A2%20Free%20Download-2EF2A8?style=for-the-badge&logo=google-play&logoColor=black" alt="Get it on Google Play" />
+  </a>
   <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/C%2B%2B17-Android%20NDK-00599C?style=for-the-badge&logo=cplusplus&logoColor=white" alt="C++17 NDK" />
-  <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%20You-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
-  <img src="https://img.shields.io/badge/Android-API%2026%2B-3DDC84?style=for-the-badge&logo=android&logoColor=black" alt="Android 26+" />
-  <img src="https://img.shields.io/badge/16%20KB%20Page%20Aligned-Play%20Ready-10B981?style=for-the-badge" alt="16 KB Aligned" />
-  <img src="https://img.shields.io/badge/Release%20AAB-3.25%20MB-18181B?style=for-the-badge" alt="3.25 MB AAB" />
+  <img src="https://img.shields.io/badge/Jetpack%20Compose-Full--Canvas%20UI-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
+  <img src="https://img.shields.io/badge/100%25%20Offline-Zero%20Cloud-10B981?style=for-the-badge" alt="100% Offline" />
+  <img src="https://img.shields.io/badge/Release%20AAB-4.0%20MB-18181B?style=for-the-badge" alt="4.0 MB AAB" />
 </p>
 
-[Privacy Policy](https://paritosh8-ai.github.io/Studiofy/privacy.html) · [Android Source](android/) · [Windows Desktop App](main.py)
+**[Download Free on Google Play](https://play.google.com/store/apps/details?id=com.paritosh.studiofy)** · [Privacy Policy](https://paritosh8-ai.github.io/Studiofy/privacy.html) · [Android Source](android/) · [Windows Desktop App](main.py)
 
 </div>
 
 ---
 
-## Why Studiofy?
+## Why I Built Studiofy (A Musician's Passion Project)
 
-Phone microphones make acoustic guitar and vocals sound **boxy, dynamically uneven, and quiet** compared to studio tracks on Instagram Reels, YouTube Shorts, and TikTok—and existing mobile tools either lock mastering behind subscriptions or upload your unreleased music to the cloud.
+I'm a musician too, and I kept running into the same frustration every time I recorded an acoustic guitar & vocal cover on my phone: **the raw mic always sounded boxy, quiet, and uneven**, and no existing app solved it this **easily, fast, and free** without locking features behind subscriptions or uploading unreleased recordings to someone else's server.
 
-**Studiofy** brings a custom **C++17 audio mastering engine** directly onto your phone in a **3.25 MB** package. Tap **Studiofy My Cover**, compare **RAW ↔ STUDIOFY** seamlessly at the exact millisecond playing, and export without touching a DAW.
+So I built **Studiofy** to be the tool I wished existed—powered by a custom **C++17 audio mastering engine** running **100% offline on your phone** with **zero cloud uploads and 100% user privacy intact**. Pick your video, tap **Studiofy**, flip **RAW ↔ STUDIOFY** in real time, and export/share in seconds.
+
+**It's live on the Google Play Store and completely free to download for everyone:** [Get Studiofy on Google Play](https://play.google.com/store/apps/details?id=com.paritosh.studiofy).
 
 ---
 
